@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AquaSentinel - Hackathon Pitch</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Tween.js for smooth camera animations -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --primary: #00f0ff;
+            --secondary: #0077be;
+            --accent: #ff0055;
+            --bg-dark: #020b14;
+            --glass: rgba(2, 11, 20, 0.75);
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: var(--bg-dark);
+            font-family: 'Rajdhani', sans-serif;
+            color: white;
+        }
+
+        h1, h2, h3, .brand-font {
+            font-family: 'Orbitron', sans-serif;
+            letter-spacing: 2px;
+        }
+
+        /* Canvas for 3D Background */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+
+        /* UI Overlay */
+        #ui-layer {
+            position: relative;
+            z-index: 10;
+            height: 100vh;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            pointer-events: none; /* Allow clicking through to canvas if needed */
+        }
+
+        /* Slide Management */
+        .slide {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            padding: 4rem 6rem;
+            box-sizing: border-box;
+            opacity: 0;
+            transform: translateX(50px);
+            transition: opacity 0.6s ease, transform 0.6s ease;
+            pointer-events: none;
+            display: none; /* Hidden by default */
+        }
+
+        .slide.active {
+            opacity: 1;
+            transform: translateX(0);
+            pointer-events: auto;
+            display: flex;
+        }
+
+        /* Glassmorphism Panels */
+        .glass-panel {
+            background: rgba(0, 20, 40, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 240, 255, 0.15);
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.05);
+            border-radius: 12px;
+        }
+
+        /* Text Effects */
+        .text-glow {
+            text-shadow: 0 0 10px rgba(0, 240, 255, 0.5);
+        }
+
+        .text-accent-glow {
+            text-shadow: 0 0 10px rgba(255, 0, 85, 0.6);
+        }
+
+        /* Navigation */
+        .nav-btn {
+            pointer-events: auto;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(0, 240, 255, 0.1);
+            border: 1px solid rgba(0, 240, 255, 0.3);
+        }
+        .nav-btn:hover {
+            background: rgba(0, 240, 255, 0.3);
+            transform: scale(1.1);
+            box-shadow: 0 0 15px var(--primary);
+        }
+
+        /* Progress Bar */
+        .progress-line {
+            height: 4px;
+            background: linear-gradient(90deg, var(--secondary), var(--primary));
+            width: 0%;
+            transition: width 0.5s ease;
+            box-shadow: 0 0 10px var(--primary);
+        }
+
+        /* Diagram Styles */
+        .diagram-node {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .diagram-line {
+            width: 2px;
+            background: rgba(0, 240, 255, 0.5);
+            margin: 0 auto;
+        }
+
+        /* Grid Background Overlay */
+        .grid-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(0, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Responsive Adjustments */
+        @media (max-width: 1024px) {
+            .slide { padding: 2rem; justify-content: center; }
+            .content-area { width: 100% !important; }
+            h1 { font-size: 2.5rem !important; }
+            h2 { font-size: 2rem !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D Scene Background -->
+    <div id="canvas-container"></div>
+    <div class="grid-overlay"></div>
+
+    <!-- UI & Content Layer -->
+    <div id="ui-layer">
+        
+        <!-- Progress Bar -->
+        <div class="fixed top-0 left-0 w-full z-50">
+            <div class="progress-line" id="progress"></div>
+        </div>
+
+        <!-- Slide 1: Title Slide -->
+        <section class="slide active" data-index="0">
+            <div class="content-area w-1/2 min-w-[300px]">
+                <div class="inline-block px-3 py-1 mb-4 border border-cyan-500 rounded-full text-cyan-400 text-xs tracking-[0.2em] uppercase bg-cyan-900/30 font-bold">
+                    National Hackathon 2024
+                </div>
+                <h1 class="text-7xl font-black mb-4 text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-cyan-100 to-blue-500 text-glow leading-tight" style="-webkit-text-stroke: 1px rgba(0,240,255,0.2);">
+                    AQUASENTINEL
+                </h1>
+                <h2 class="text-2xl font-light text-gray-300 mb-8 tracking-wider uppercase">
+                    Multi-Mission Submersible ROV
+                </h2>
+                <div class="glass-panel p-6 inline-block border-l-4 border-cyan-500">
+                    <p class="text-lg font-bold text-white mb-1"><i class="fas fa-users mr-2 text-cyan-400"></i>Team DeepDive</p>
+                    <p class="text-sm text-gray-400">Robotics, Embedded Systems & Ocean Engineering</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Slide 2: Problem Statement -->
+        <section class="slide" data-index="1">
+            <div class="content-area w-2/5 min-w-[400px]">
+                <div class="glass-panel p-8">
+                    <h2 class="text-4xl mb-8 text-red-400 text-accent-glow border-b border-gray-700 pb-4">
+                        <i class="fas fa-exclamation-triangle mr-3"></i>The Challenge
+                    </h2>
+                    <div class="space-y-8">
+                        <div class="flex items-start gap-4">
+                            <div class="bg-red-900/30 p-3 rounded-lg border border-red-500/30">
+                                <i class="fas fa-user-injured text-2xl text-red-400"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-xl font-bold mb-1 text-white">Critical Diver Risk</h3>
+                                <p class="text-gray-400 text-sm leading-relaxed">Search & rescue in high-current, deep, or zero-visibility environments endangers human lives.</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-4">
+                            <div class="bg-orange-900/30 p-3 rounded-lg border border-orange-500/30">
+                                <i class="fas fa-hourglass-half text-2xl text-orange-400"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-xl font-bold mb-1 text-white">Inefficient Mapping</h3>
+                                <p class="text-gray-400 text-sm leading-relaxed">Traditional sonar methods are slow to deploy, expensive to operate, and lack real-time visual feedback.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Slide 3: Solution Overview -->
+        <section class="slide" data-index="2">
+            <div class="content-area w-2/5 min-w-[400px]">
+                <div class="glass-panel p-8 border-t-4 border-cyan-500">
+                    <h2 class="text-4xl mb-2 text-cyan-400">The Solution</h2>
+                    <p class="text-lg text-gray-300 mb-6 italic">Intelligence beneath the surface.</p>
+                    
+                    <p class="text-xl mb-8 font-light text-gray-200">
+                        A <span class="text-cyan-400 font-bold">modular, high-thrust ROV</span> designed for rapid deployment and multi-task adaptability in harsh environments.
+                    </p>
+                    <ul class="space-y-3 text-lg text-gray-300">
+                        <li class="flex items-center">
+                            <i class="fas fa-check text-green-400 mr-3"></i> Hot-swappable payload modules
+                        </li>
+                        <li class="flex items-center">
+                            <i class="fas fa-check text-green-400 mr-3"></i> Industrial-grade durability
+                        </li>
+                        <li class="flex items-center">
+                            <i class="fas fa-check text-green-400 mr-3"></i> Real-time telemetry & control
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- Slide 4: Technical Architecture -->
+        <section class="slide" data-index="3">
+            <div class="content-area w-1/2 min-w-[450px]">
+                <div class="glass-panel p-8">
+                    <h2 class="text-3xl mb-6 text-cyan-400 border-b border-gray-700 pb-2">
+                        <i class="fas fa-microchip mr-2"></i>Technical Architecture
+                    </h2>
+                    
+                    <div class="flex justify-between items-center text-sm">
+                        <!-- Node 1 -->
+                        <div class="diagram-node w-24 bg-blue-900/40 border-blue-500/50">
+                            <i class="fas fa-brain mb-2 text-blue-400 text-xl"></i>
+                            <div class="font-bold">ROS 2 Core</div>
+                            <div class="text-[10px] text-gray-400">Jetson Orin</div>
+                        </div>
+                        
+                        <div class="h-0.5 w-8 bg-gray-500"></div>
+
+                        <!-- Node 2 -->
+                        <div class="diagram-node w-24 bg-purple-900/40 border-purple-500/50">
+                            <i class="fas fa-network-wired mb-2 text-purple-400 text-xl"></i>
+                            <div class="font-bold">Comms</div>
+                            <div class="text-[10px] text-gray-400">Fiber Tether</div>
+                        </div>
+
+                        <div class="h-0.5 w-8 bg-gray-500"></div>
+
+                        <!-- Node 3 -->
+                        <div class="diagram-node w-24 bg-cyan-900/40 border-cyan-500/50">
+                            <i class="fas fa-motorcycle mb-2 text-cyan-400 text-xl"></i> <!-- Motorcycle as generic motor/tech -->
+                            <div class="font-bold">Actuators</div>
+                            <div class="text-[10px] text-gray-400">6x Thrusters</div>
+                        </div>
+                    </div>
+
+                    <div class="diagram-line h-8"></div>
+
+                    <div class="grid grid-cols-2 gap-4 mt-4">
+                        <div class="diagram-node text-left">
+                            <div class="font-bold text-yellow-400 mb-1"><i class="fas fa-eye mr-2"></i>Sensors</div>
+                            <div class="text-xs text-gray-300 flex flex-wrap gap-1">
+                                <span class="bg-gray-800 px-1 rounded">Stereo Cam</span>
+                                <span class="bg-gray-800 px-1 rounded">DVL</span>
+                                <span class="bg-gray-800 px-1 rounded">IMU</span>
+                                <span class="bg-gray-800 px-1 rounded">Sonar</span>
+                            </div>
+                        </div>
+                        <div class="diagram-node text-left">
+                            <div class="font-bold text-green-400 mb-1"><i class="fas fa-box-open mr-2"></i>Payload</div>
+                            <div class="text-xs text-gray-300">
+                                Modular Bay (Gripper / Sampler / Light)
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Slide 5: Innovation -->
+        <section class="slide" data-index="4">
+            <div class="content-area w-2/5 min-w-[350px]">
+                <h2 class="text-4xl mb-6 text-purple-400"><i class="fas fa-lightbulb mr-3"></i>Innovation</h2>
+                <div class="space-y-4">
+                    <div class="glass-panel p-5 border-l-2 border-purple-500 hover:bg-white/5 transition cursor-default">
+                        <h3 class="text-xl font-bold text-white mb-1">Adaptive Autonomy</h3>
+                        <p class="text-sm text-gray-400">Uses ROS 2 SLAM to navigate zero-visibility caves autonomously, mapping environments in real-time.</p>
+                    </div>
+                    <div class="glass-panel p-5 border-l-2 border-cyan-500 hover:bg-white/5 transition cursor-default">
+                        <h3 class="text-xl font-bold text-white mb-1">Magnetic Modularity</h3>
+                        <p class="text-sm text-gray-400">Patent-pending magnetic locking system allows payload swaps in < 30 seconds without tools.</p>
+                    </div>
+                    <div class="glass-panel p-5 border-l-2 border-green-500 hover:bg-white/5 transition cursor-default">
+                        <h3 class="text-xl font-bold text-white mb-1">Cost Efficiency</h3>
+                        <p class="text-sm text-gray-400">Open-source hardware architecture reduces unit cost by 60% compared to industrial rivals.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Slide 6: Use Cases -->
+        <section class="slide" data-index="5">
+            <div class="content-area w-full max-w-5xl mx-auto">
+                <h2 class="text-4xl mb-8 text-center text-white">Mission Profiles</h2>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <!-- Case 1 -->
+                    <div class="glass-panel p-6 text-center hover:-translate-y-2 transition duration-300">
+                        <i class="fas fa-life-ring text-4xl text-red-400 mb-4"></i>
+                        <h3 class="font-bold text-lg">Disaster Relief</h3>
+                        <p class="text-xs text-gray-400 mt-2">Rapid black box location & victim search in hazardous waters.</p>
+                    </div>
+                    <!-- Case 2 -->
+                    <div class="glass-panel p-6 text-center hover:-translate-y-2 transition duration-300">
+                        <i class="fas fa-water text-4xl text-blue-400 mb-4"></i>
+                        <h3 class="font-bold text-lg">Environmental</h3>
+                        <p class="text-xs text-gray-400 mt-2">Coral reef health monitoring & pipeline leak detection.</p>
+                    </div>
+                    <!-- Case 3 -->
+                    <div class="glass-panel p-6 text-center hover:-translate-y-2 transition duration-300">
+                        <i class="fas fa-shield-alt text-4xl text-green-400 mb-4"></i>
+                        <h3 class="font-bold text-lg">Defense</h3>
+                        <p class="text-xs text-gray-400 mt-2">Underwater hull inspection & mine identification.</p>
+                    </div>
+                    <!-- Case 4 -->
+                    <div class="glass-panel p-6 text-center hover:-translate-y-2 transition duration-300">
+                        <i class="fas fa-flask text-4xl text-yellow-400 mb-4"></i>
+                        <h3 class="font-bold text-lg">Scientific</h3>
+                        <p class="text-xs text-gray-400 mt-2">Precise sample collection from depths unsafe for divers.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Slide 7: Impact -->
+        <section class="slide" data-index="6">
+            <div class="content-area w-1/3 min-w-[350px]">
+                <div class="glass-panel p-8 border-r-4 border-green-500">
+                    <h2 class="text-4xl mb-8 text-green-400">Impact</h2>
+                    
+                    <div class="flex items-end gap-4 mb-8 border-b border-gray-700 pb-6">
+                        <span class="text-6xl font-bold text-white">100%</span>
+                        <span class="text-lg text-gray-300 mb-2">Diver Safety Elimination</span>
+                    </div>
+                    
+                    <div class="flex items-end gap-4 mb-8 border-b border-gray-700 pb-6">
+                        <span class="text-6xl font-bold text-white">5x</span>
+                        <span class="text-lg text-gray-300 mb-2">Faster Mapping Speed</span>
+                    </div>
+
+                    <div class="flex items-end gap-4">
+                        <span class="text-6xl font-bold text-white">10k+</span>
+                        <span class="text-lg text-gray-300 mb-2">Data Points / Hour</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Slide 8: Roadmap -->
+        <section class="slide" data-index="7">
+            <div class="content-area w-2/3 max-w-4xl mx-auto">
+                <h2 class="text-4xl mb-10 text-center text-cyan-400">Development Roadmap</h2>
+                <div class="relative">
+                    <!-- Connecting Line -->
+                    <div class="absolute top-6 left-0 w-full h-1 bg-gray-700 -z-10"></div>
+                    
+                    <div class="flex justify-between">
+                        <!-- Step 1 -->
+                        <div class="text-center">
+                            <div class="w-12 h-12 rounded-full bg-cyan-600 mx-auto mb-3 flex items-center justify-center font-bold text-lg shadow-[0_0_15px_rgba(0,240,255,0.5)]">1</div>
+                            <h4 class="font-bold text-white">Prototype</h4>
+                            <p class="text-xs text-cyan-300">Q1 2024</p>
+                            <p class="text-[10px] text-gray-400 mt-1">Core Frame & Nav</p>
+                        </div>
+                        <!-- Step 2 -->
+                        <div class="text-center">
+                            <div class="w-12 h-12 rounded-full bg-blue-700 mx-auto mb-3 flex items-center justify-center font-bold text-lg ring-4 ring-gray-900">2</div>
+                            <h4 class="font-bold text-white">Testing</h4>
+                            <p class="text-xs text-blue-300">Q2 2024</p>
+                            <p class="text-[10px] text-gray-400 mt-1">Pool & Open Water</p>
+                        </div>
+                        <!-- Step 3 -->
+                        <div class="text-center">
+                            <div class="w-12 h-12 rounded-full bg-purple-700 mx-auto mb-3 flex items-center justify-center font-bold text-lg ring-4 ring-gray-900">3</div>
+                            <h4 class="font-bold text-white">Integration</h4>
+                            <p class="text-xs text-purple-300">Q3 2024</p>
+                            <p class="text-[10px] text-gray-400 mt-1">Agency Pilots</p>
+                        </div>
+                        <!-- Step 4 -->
+                        <div class="text-center opacity-70">
+                            <div class="w-12 h-12 rounded-full bg-gray-700 mx-auto mb-3 flex items-center justify-center font-bold text-lg border border-gray-500">4</div>
+                            <h4 class="font-bold text-gray-300">Autonomy V2</h4>
+                            <p class="text-xs text-gray-400">2025</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Slide 9: Team -->
+        <section class="slide" data-index="8">
+            <h2 class="text-4xl mb-8 text-center text-white absolute top-20 w-full">Team Credentials</h2>
+            <div class="content-area w-full max-w-4xl mx-auto mt-12 grid grid-cols-3 gap-6">
+                <div class="glass-panel p-6 text-center">
+                    <div class="w-20 h-20 bg-gray-700 rounded-full mx-auto mb-4 border-2 border-cyan-500 overflow-hidden">
+                        <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix" alt="Team Member" class="w-full h-full object-cover">
+                    </div>
+                    <h3 class="font-bold text-lg">Sparsh Kumar</h3>
+                    <p class="text-cyan-400 text-sm mb-2">Lead Engineer</p>
+                    <p class="text-xs text-gray-400">Naval Robotics. ROV design.</p>
+                </div>
+                <div class="glass-panel p-6 text-center">
+                    <div class="w-20 h-20 bg-gray-700 rounded-full mx-auto mb-4 border-2 border-cyan-500 overflow-hidden">
+                        <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Sarah" alt="Team Member" class="w-full h-full object-cover">
+                    </div>
+                    <h3 class="font-bold text-lg">Sanskar</h3>
+                    <p class="text-cyan-400 text-sm mb-2">Software Arch</p>
+                    <p class="text-xs text-gray-400">ROS 2 Maintainer. AI/CV Expert.</p>
+                </div>
+                <div class="glass-panel p-6 text-center">
+                    <div class="w-20 h-20 bg-gray-700 rounded-full mx-auto mb-4 border-2 border-cyan-500 overflow-hidden">
+                        <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Mike" alt="Team Member" class="w-full h-full object-cover">
+                    </div>
+                    <h3 class="font-bold text-lg">Suraj and Tanmay Saini</h3>
+                    <p class="text-cyan-400 text-sm mb-2">Marine Ops</p>
+                    <p class="text-xs text-gray-400">Commercial Diver. Field Testing.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Slide 10: Closing -->
+        <section class="slide" data-index="9">
+            <div class="content-area text-center">
+                <h2 class="text-6xl mb-6 font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-white text-glow">
+                    Thank You
+                </h2>
+                <p class="text-3xl font-light italic text-gray-300 mb-12 max-w-3xl mx-auto">
+                    "Empowering underwater missions with intelligence and safety."
+                </p>
+                <div class="inline-flex gap-6">
+                    <button class="px-8 py-3 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-full shadow-[0_0_20px_rgba(0,240,255,0.4)] transition transform hover:scale-105">
+                        <i class="fas fa-envelope mr-2"></i> Contact Team
+                    </button>
+                    <button class="px-8 py-3 border border-white hover:bg-white hover:text-black text-white font-bold rounded-full transition transform hover:scale-105">
+                        <i class="fab fa-github mr-2"></i> View Code
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Navigation Controls -->
+        <div class="fixed bottom-8 right-8 flex gap-4 pointer-events-auto z-50">
+            <div class="glass-panel p-2 flex gap-2">
+                <button id="prevBtn" class="nav-btn w-12 h-12 flex items-center justify-center rounded-lg text-xl">
+                    <i class="fas fa-arrow-left"></i>
+                </button>
+                <button id="nextBtn" class="nav-btn w-12 h-12 flex items-center justify-center rounded-lg text-xl">
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+            </div>
+        </div>
+        
+        <div class="fixed bottom-8 left-8 text-gray-500 text-sm font-mono select-none">
+            Slide <span id="slide-counter" class="text-cyan-400 font-bold">1</span> / 10
+        </div>
+
+    </div>
+
+    <!-- Logic -->
+    <script>
+        // --- Presentation Logic ---
+        const slides = document.querySelectorAll('.slide');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const progressBar = document.getElementById('progress');
+        const slideCounter = document.getElementById('slide-counter');
+        let currentSlide = 0;
+
+        function updateSlide(index) {
+            // Bounds check
+            if (index < 0) index = 0;
+            if (index >= slides.length) index = slides.length - 1;
+
+            // Update Slide Classes
+            slides.forEach((slide, i) => {
+                if (i === index) {
+                    slide.classList.add('active');
+                } else {
+                    slide.classList.remove('active');
+                }
+            });
+
+            // Update UI
+            currentSlide = index;
+            slideCounter.innerText = index + 1;
+            progressBar.style.width = `${((index + 1) / slides.length) * 100}%`;
+
+            // Trigger 3D Camera Move
+            moveCameraToSlide(index);
+        }
+
+        prevBtn.addEventListener('click', () => updateSlide(currentSlide - 1));
+        nextBtn.addEventListener('click', () => updateSlide(currentSlide + 1));
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') updateSlide(currentSlide + 1);
+            if (e.key === 'ArrowLeft') updateSlide(currentSlide - 1);
+        });
+
+        // --- Three.js Scene Setup ---
+        const scene = new THREE.Scene();
+        // Underwater Fog
+        scene.fog = new THREE.FogExp2(0x020b14, 0.02);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        // Lights
+        const ambientLight = new THREE.AmbientLight(0x001e33, 2); // Deep blue ambient
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+        dirLight.position.set(0, 10, 0);
+        scene.add(dirLight);
+
+        // Spotlights from the ROV (Will be added as children of the ROV group later)
+        const spotLightLeft = new THREE.SpotLight(0x00f0ff, 5, 20, 0.5, 0.5, 1);
+        const spotLightRight = new THREE.SpotLight(0x00f0ff, 5, 20, 0.5, 0.5, 1);
+
+        // --- Build the ROV (Procedural) ---
+        const rovGroup = new THREE.Group();
+        scene.add(rovGroup);
+
+        // Materials
+        const mainBodyMat = new THREE.MeshStandardMaterial({ 
+            color: 0xffaa00, // Industrial yellow
+            roughness: 0.3, 
+            metalness: 0.6 
+        });
+        const metalMat = new THREE.MeshStandardMaterial({ 
+            color: 0x333333, 
+            roughness: 0.2, 
+            metalness: 0.9 
+        });
+        const glowMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+        const glassMat = new THREE.MeshPhysicalMaterial({ 
+            color: 0x111111, 
+            metalness: 0.9, 
+            roughness: 0.1, 
+            transmission: 0.2, 
+            transparent: true 
+        });
+
+        // 1. Chassis
+        const chassisGeo = new THREE.BoxGeometry(2, 0.8, 3);
+        const chassis = new THREE.Mesh(chassisGeo, mainBodyMat);
+        rovGroup.add(chassis);
+
+        // 2. Camera Dome (Front)
+        const domeGeo = new THREE.SphereGeometry(0.5, 32, 16, 0, Math.PI * 2, 0, Math.PI/2);
+        const dome = new THREE.Mesh(domeGeo, glassMat);
+        dome.position.set(0, 0, 1.5);
+        dome.rotation.x = -Math.PI/2;
+        rovGroup.add(dome);
+
+        // Add spotlights to the dome area
+        spotLightLeft.position.set(-0.5, 0, 1.5);
+        spotLightLeft.target.position.set(-0.5, -2, 5);
+        spotLightRight.position.set(0.5, 0, 1.5);
+        spotLightRight.target.position.set(0.5, -2, 5);
+        rovGroup.add(spotLightLeft);
+        rovGroup.add(spotLightLeft.target);
+        rovGroup.add(spotLightRight);
+        rovGroup.add(spotLightRight.target);
+
+        // 3. Thrusters (6x)
+        const thrusterGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.8, 16);
+        const thrusterPositions = [
+            {x: 1, y: 0, z: 1, rot: [0, 1.57, 0.3]},  // Front L
+            {x: -1, y: 0, z: 1, rot: [0, 1.57, 0.3]}, // Front R
+            {x: 1, y: 0, z: -1, rot: [0, 1.57, -0.3]}, // Back L
+            {x: -1, y: 0, z: -1, rot: [0, 1.57, -0.3]}, // Back R
+            {x: 0.6, y: -0.6, z: 0, rot: [1.57, 0, 0]}, // Vertical L
+            {x: -0.6, y: -0.6, z: 0, rot: [1.57, 0, 0]} // Vertical R
+        ];
+
+        thrusterPositions.forEach(pos => {
+            const t = new THREE.Mesh(thrusterGeo, metalMat);
+            t.position.set(pos.x, pos.y, pos.z);
+            t.rotation.set(pos.rot[0], pos.rot[1], pos.rot[2]);
+            rovGroup.add(t);
+        });
+
+        // 4. Payload Bay (Top) - Highlight modularity
+        const payloadGeo = new THREE.BoxGeometry(1.2, 0.2, 1);
+        const payload = new THREE.Mesh(payloadGeo, new THREE.MeshStandardMaterial({color: 0x222222}));
+        payload.position.set(0, 0.5, 0);
+        rovGroup.add(payload);
+        // Sensor on payload
+        const sensorStick = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5), metalMat);
+        sensorStick.position.set(0, 0.4, 0);
+        payload.add(sensorStick);
+        const sensorBlink = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), glowMat);
+        sensorBlink.position.set(0, 0.75, 0);
+        rovGroup.add(sensorBlink);
+
+        // 5. Particles (Marine Snow)
+        const particlesGeo = new THREE.BufferGeometry();
+        const particlesCount = 1500;
+        const posArray = new Float32Array(particlesCount * 3);
+        for(let i=0; i < particlesCount * 3; i++) {
+            posArray[i] = (Math.random() - 0.5) * 40;
+        }
+        particlesGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        const particlesMat = new THREE.PointsMaterial({
+            size: 0.05,
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.6
+        });
+        const particlesMesh = new THREE.Points(particlesGeo, particlesMat);
+        scene.add(particlesMesh);
+
+
+        // --- Camera Movement Logic ---
+        // Define cinematic angles for each slide
+        // The camera is generally positioned to leave room for text on the left/center
+        const cameraPositions = [
+            // 0: Title - Front view
+            { pos: {x: 0, y: 0, z: 6}, look: {x:0, y:0, z:0} },
+            // 1: Problem - Close up dramatic angle
+            { pos: {x: 2.5, y: 1, z: 4}, look: {x:0, y:0, z:0} },
+            // 2: Solution - Wide shot
+            { pos: {x: 0, y: 0, z: 7}, look: {x:0, y:0, z:0} },
+            // 3: Tech - Side profile (show thrusters)
+            { pos: {x: 4, y: 1, z: 2}, look: {x:0, y:0, z:0} },
+            // 4: Innovation - Top down/angled
+            { pos: {x: 0, y: 4, z: 4}, look: {x:0, y:0, z:0} },
+            // 5: Use Cases - Rotate slowly (Camera further back)
+            { pos: {x: 0, y: 0, z: 8}, look: {x:0, y:0, z:0} },
+            // 6: Impact - Front low angle (hero shot)
+            { pos: {x: 0, y: -1.5, z: 5}, look: {x:0, y:0, z:0} },
+            // 7: Roadmap - Back view showing tether/structure
+            { pos: {x: 0, y: 0, z: -6}, look: {x:0, y:0, z:0} },
+            // 8: Team - Standard front
+            { pos: {x: 0, y: 0, z: 6}, look: {x:0, y:0, z:0} },
+            // 9: Closing - Top front isometric
+            { pos: {x: 3, y: 3, z: 5}, look: {x:0, y:0, z:0} }
+        ];
+
+        let currentCamPos = { x: 0, y: 0, z: 6 };
+        
+        function moveCameraToSlide(index) {
+            const target = cameraPositions[index];
+            new TWEEN.Tween(camera.position)
+                .to(target.pos, 1500)
+                .easing(TWEEN.Easing.Cubic.Out)
+                .start();
+                
+            // We use a dummy object to tween the lookAt vector smoothly if needed, 
+            // but for simplicity, we'll just set the lookAt in the update loop or tween the lookAt target.
+            // A simple approach is creating a lookAt vector tween.
+            const currentLook = { x: 0, y: 0, z: 0 }; // Assuming we look at center mostly
+            new TWEEN.Tween(currentLook)
+                .to(target.look, 1500)
+                .easing(TWEEN.Easing.Cubic.Out)
+                .onUpdate(() => {
+                    camera.lookAt(currentLook.x, currentLook.y, currentLook.z);
+                })
+                .start();
+        }
+
+        // Initial Position
+        camera.position.set(0, 0, 6);
+        camera.lookAt(0,0,0);
+
+        // --- Animation Loop ---
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = clock.getElapsedTime();
+            const delta = clock.getDelta();
+
+            TWEEN.update();
+
+            // Idle Animation (Floating)
+            rovGroup.position.y = Math.sin(time * 0.5) * 0.2;
+            rovGroup.rotation.y = Math.sin(time * 0.2) * 0.1;
+            rovGroup.rotation.z = Math.cos(time * 0.3) * 0.05;
+
+            // Blinking Sensor
+            if (Math.floor(time * 2) % 2 === 0) {
+                sensorBlink.material.color.setHex(0x00f0ff);
+            } else {
+                sensorBlink.material.color.setHex(0x004455);
+            }
+
+            // Particle Movement
+            particlesMesh.rotation.y = time * 0.02;
+            
+            // Mouse Parallax (Subtle)
+            // (Implementation omitted to keep code clean and focused on slide transitions)
+
+            renderer.render(scene, camera);
+        }
+
+        // Handle Resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+
+    </script>
+</body>
+</html>
